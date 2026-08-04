@@ -1,4 +1,7 @@
-.PHONY: install
-install:
+.PHONY: build install
+
+build:
 	go build
-	cp -f findgrep ~/.local/bin
+
+install:
+	install findgrep -Dm755 /usr/bin/findgrep
