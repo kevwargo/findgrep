@@ -1,13 +1,17 @@
-package config
+package config_test
 
 import (
 	"embed"
-	"io/fs"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 	"go.yaml.in/yaml/v3"
+
+	"github.com/kevwargo/findgrep/config"
 )
+
+const datadir = "testdata"
 
 //go:embed all:testdata
 var fixtures embed.FS
@@ -31,35 +35,16 @@ func TestLoad(t *testing.T) {
 		},
 	} {
 		t.Run(tc.expected, func(tt *testing.T) {
-			expectedBody, err := fixtures.ReadFile("testdata/" + tc.expected)
+			expectedBody, err := fixtures.ReadFile(filepath.Join(datadir, tc.expected))
 			require.NoError(tt, err)
 
-			var expected Config
+			var expected config.Config
 			require.NoError(tt, yaml.Unmarshal(expectedBody, &expected))
 
-			actual, err := load("testdata/"+tc.dir, openFixtureNamed)
+			actual, err := config.LoadFS(filepath.Join(datadir, tc.dir), fixtures)
 			require.NoError(tt, err)
 
 			require.Equal(tt, &expected, actual, "%s %s", tc.dir, tc.expected)
 		})
 	}
-}
-
-type embeddedNamedFile struct {
-	fs.File
-
-	name string
-}
-
-func (f *embeddedNamedFile) Name() string {
-	return f.name
-}
-
-func openFixtureNamed(name string) (namedFile, error) {
-	f, err := fixtures.Open(name)
-
-	return &embeddedNamedFile{
-		File: f,
-		name: name,
-	}, err
 }

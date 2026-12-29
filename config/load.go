@@ -19,18 +19,18 @@ func Load(dir string) (*Config, error) {
 		return nil, err
 	}
 
-	return load(path, func(n string) (namedFile, error) { return os.Open(n) })
-}
-
-type namedFile interface {
-	fs.File
-	Name() string
-}
-
-func load(path string, openFn func(string) (namedFile, error)) (*Config, error) {
-	cfg, err := loadDefault()
+	path, err = filepath.Rel("/", path)
 	if err != nil {
 		return nil, err
+	}
+
+	return LoadFS(path, os.DirFS("/"))
+}
+
+func LoadFS(path string, fsys fs.FS) (*Config, error) {
+	cfg, err := loadDefault()
+	if err != nil {
+		return nil, fmt.Errorf("loading default: %w", err)
 	}
 
 	var files []namedFile
@@ -41,28 +41,36 @@ func load(path string, openFn func(string) (namedFile, error)) (*Config, error) 
 	}()
 
 	for ; path != filepath.Dir(path); path = filepath.Dir(path) {
-		f, err := openFn(filepath.Join(path, FileName))
+		name := filepath.Join(path, FileName)
+		f, err := fsys.Open(name)
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
 				continue
 			}
-			return nil, err
+
+			return nil, fmt.Errorf("opening custom config %s: %w", name, err)
 		}
 
-		files = append(files, f)
+		files = append(files, namedFile{File: f, name: name})
 	}
 
-	for i := len(files) - 1; i >= 0; i-- {
-		if err := yaml.NewDecoder(files[i]).Decode(cfg); err != nil {
+	for _, f := range slices.Backward(files) {
+		if err := yaml.NewDecoder(f).Decode(cfg); err != nil {
 			if errors.Is(err, io.EOF) {
 				continue
 			}
 
-			return nil, fmt.Errorf("loading config file %q: %w", files[i].Name(), err)
+			return nil, fmt.Errorf("loading config file %q: %w", f.name, err)
 		}
 	}
 
 	return cfg.stripDisabled(), nil
+}
+
+type namedFile struct {
+	fs.File
+
+	name string
 }
 
 func (c *Config) stripDisabled() *Config {
@@ -193,7 +201,7 @@ func (s *stringOrSlice) UnmarshalYAML(n *yaml.Node) error {
 
 func (s stringOrSlice) MarshalYAML() (any, error) {
 	if len(s) == 1 {
-		first := (s)[0]
+		first := s[0]
 		return first, nil
 	}
 

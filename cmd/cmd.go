@@ -17,7 +17,11 @@ import (
 )
 
 func Execute() error {
-	cfg, err := config.Load(".")
+	return ExecuteArgs(".", nil)
+}
+
+func ExecuteArgs(dir string, args []string) error {
+	cfg, err := config.Load(dir)
 	if err != nil {
 		return err
 	}
@@ -55,6 +59,8 @@ func Execute() error {
 	c.Flags().BoolVar(&printJSON, "print-json", false, "Print config in JSON format")
 
 	registerConfigFlags(cfg, c.Flags())
+
+	c.SetArgs(args)
 
 	return c.Execute()
 }
