@@ -43,6 +43,7 @@ ignore-files:
       - package-lock.json
       - yarn.lock
       - Pipfile.lock
+      - uv.lock
     default: true
   tests:
     alias: T
